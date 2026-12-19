@@ -139,6 +139,37 @@ test("structured Misskey INTERNAL_ERROR is preserved", async (t) => {
   assert.equal(result.outcome, "http-error");
   assert.equal(result.response.status, 500);
   assert.deepEqual(result.apiError, error);
+  assert.deepEqual(result.internalError, { info: error.info });
+  assert.equal(result.response.body, JSON.stringify({ error }));
+});
+
+test("Misskey's nested internal exception fields are exposed without losing extra fields", async (t) => {
+  const info = {
+    e: {
+      message: "Original exception message",
+      code: "Error",
+      id: "unique-error-id",
+      stack: "Error: Original exception message\n    at example",
+    },
+    extra: { authorization: token },
+  };
+  t.mock.method(globalThis, "fetch", async () =>
+    Response.json({ error: { code: "INTERNAL_ERROR", info } }, { status: 500 }),
+  );
+  const result = await upload(server, token, { file });
+  assert.deepEqual(result.internalError, {
+    info: { e: info.e, extra: { authorization: "[REDACTED]" } },
+  });
+  assert.ok(!JSON.stringify(result).includes(token));
+});
+
+test("INTERNAL_ERROR without info does not invent exception details", async (t) => {
+  const error = { code: "INTERNAL_ERROR", message: "Internal error", id: "generic-id" };
+  t.mock.method(globalThis, "fetch", async () =>
+    Response.json({ error }, { status: 500 }),
+  );
+  const result = await upload(server, token, { file });
+  assert.deepEqual(result.internalError, {});
   assert.equal(result.response.body, JSON.stringify({ error }));
 });
 
@@ -156,6 +187,7 @@ test("HTTP status text and JSON response formatting are preserved", async (t) =>
   assert.equal(result.response.statusText, "Custom status text");
   assert.equal(result.response.body, body);
   assert.equal(result.apiError.message, "Original message");
+  assert.equal(result.internalError, undefined);
 });
 
 test("non-JSON HTTP error retains raw reverse-proxy HTML", async (t) => {

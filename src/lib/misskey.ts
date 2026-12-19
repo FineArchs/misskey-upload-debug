@@ -33,6 +33,10 @@ export interface Diagnostic {
     json?: unknown;
   };
   apiError?: unknown;
+  internalError?: {
+    // The info is supplied by Misskey; some versions/endpoints omit it.
+    info?: unknown;
+  };
   exception?: { name: string; message: string; stack?: string };
 }
 
@@ -260,7 +264,15 @@ export async function upload(
       // Non-JSON HTTP errors (e.g. a reverse proxy's HTML page) remain visible.
     }
     const data = record(parsed);
-    if (data && "error" in data) result.apiError = redactJson(data.error);
+    if (data && "error" in data) {
+      result.apiError = redactJson(data.error);
+      const error = record(data.error);
+      if (error?.code === "INTERNAL_ERROR") {
+        result.internalError = Object.hasOwn(error, "info")
+          ? { info: redactJson(error.info) }
+          : {};
+      }
+    }
     if (!response.ok) result.outcome = "http-error";
     else if (data && "error" in data) result.outcome = "api-error";
     else if (response.status === 200 && typeof data?.id === "string" && data.id)

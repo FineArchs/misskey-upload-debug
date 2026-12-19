@@ -452,6 +452,23 @@
           {/if}
         {/if}
         <div class="space-y-3">
+          {#if diagnostic.internalError}
+            <details class="rounded-lg border border-base-300 p-3" open>
+              <summary class="cursor-pointer font-semibold"
+                >INTERNAL_ERROR 詳細（error.info）</summary
+              >
+              {#if diagnostic.internalError.info === undefined}
+                <p class="mt-3 text-sm text-base-content/65">error.info: 返却なし</p>
+              {:else}
+                <pre
+                  class="mt-3 max-h-96 overflow-auto rounded bg-base-200 p-3 text-sm">{JSON.stringify(
+                    diagnostic.internalError.info,
+                    null,
+                    2,
+                  )}</pre>
+              {/if}
+            </details>
+          {/if}
           {#if diagnostic.response}
             <details class="rounded-lg border border-base-300 p-3" open>
               <summary class="cursor-pointer font-semibold"
