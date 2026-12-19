@@ -142,6 +142,22 @@ test("structured Misskey INTERNAL_ERROR is preserved", async (t) => {
   assert.equal(result.response.body, JSON.stringify({ error }));
 });
 
+test("HTTP status text and JSON response formatting are preserved", async (t) => {
+  const body = ' {\n  "error": { "code": "SAMPLE_ERROR", "message": "Original message" }\n}\n';
+  t.mock.method(globalThis, "fetch", async () =>
+    new Response(body, {
+      status: 422,
+      statusText: "Custom status text",
+      headers: { "content-type": "application/json" },
+    }),
+  );
+  const result = await upload(server, token, { file });
+  assert.equal(result.response.status, 422);
+  assert.equal(result.response.statusText, "Custom status text");
+  assert.equal(result.response.body, body);
+  assert.equal(result.apiError.message, "Original message");
+});
+
 test("non-JSON HTTP error retains raw reverse-proxy HTML", async (t) => {
   const body = "<html>413 Request Entity Too Large</html>";
   t.mock.method(

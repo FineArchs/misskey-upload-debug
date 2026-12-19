@@ -10,7 +10,6 @@
     checkMiAuth,
     upload,
     type Diagnostic,
-    type Outcome,
   } from "./lib/misskey";
 
   function saveServerUrl(value: string): boolean {
@@ -88,16 +87,6 @@
   let diagnostic: Diagnostic | null = null;
   let message = "";
   let exportMessage = "";
-
-  const outcomeLabels: Record<Outcome, string> = {
-    success: "アップロード成功",
-    "http-error": "HTTP エラー",
-    "api-error": "Misskey API エラー",
-    "unexpected-response": "想定外のレスポンス",
-    "network-error": "通信エラー",
-    "body-error": "レスポンス本文の取得エラー",
-    aborted: "中断",
-  };
 
   function resetAuth(event: Event) {
     server = (event.currentTarget as HTMLInputElement).value;
@@ -442,13 +431,6 @@
         </div>
       {:else if diagnostic}
         <div class="mb-4 flex flex-wrap items-center gap-3" role="status">
-          <span
-            class="badge {diagnostic.outcome === 'success'
-              ? 'badge-success'
-              : diagnostic.outcome === 'aborted'
-                ? 'badge-warning'
-                : 'badge-error'}">{outcomeLabels[diagnostic.outcome]}</span
-          >
           {#if diagnostic.response}<span class="font-mono font-semibold"
               >HTTP {diagnostic.response.status}
               {diagnostic.response.statusText}</span
@@ -460,34 +442,31 @@
         {#if exportMessage}<p class="mb-3 text-sm" role="status">
             {exportMessage}
           </p>{/if}
-        {#if diagnostic.apiError !== undefined}
-          <h3 class="mb-2 font-semibold">Misskey error</h3>
-          <pre
-            class="mb-4 max-h-80 overflow-auto rounded-lg bg-base-200 p-3 text-sm text-error">{JSON.stringify(
-              diagnostic.apiError,
-              null,
-              2,
-            )}</pre>
-        {/if}
         {#if diagnostic.exception}
           <h3 class="mb-2 font-semibold">ブラウザ例外</h3>
           <pre
-            class="mb-3 max-h-80 overflow-auto rounded-lg bg-base-200 p-3 text-sm">{JSON.stringify(
-              diagnostic.exception,
-              null,
-              2,
-            )}</pre>
-          {#if diagnostic.outcome === "network-error"}
-            <p class="mb-4 text-sm">
-              CORS・DNS・TLS・通信切断・リダイレクトなどが考えられます。ブラウザの開発者ツールも確認してください。
-            </p>
-          {:else if diagnostic.outcome === "aborted"}
-            <p class="mb-4 text-sm">
-              通信は中断しましたが、サーバー側で登録が完了している場合があります。
-            </p>
+            class="mb-3 max-h-80 overflow-auto rounded-lg bg-base-200 p-3 text-sm">{diagnostic.exception.name}: {diagnostic.exception.message}</pre>
+          {#if diagnostic.exception.stack}
+            <pre
+              class="mb-3 max-h-80 overflow-auto rounded-lg bg-base-200 p-3 text-sm">{diagnostic.exception.stack}</pre>
           {/if}
         {/if}
         <div class="space-y-3">
+          {#if diagnostic.response}
+            <details class="rounded-lg border border-base-300 p-3" open>
+              <summary class="cursor-pointer font-semibold"
+                >レスポンス本文（原文）</summary
+              >
+              {#if diagnostic.response.body === null}
+                <p class="mt-3 text-sm text-base-content/65">本文未取得</p>
+              {:else if diagnostic.response.body === ""}
+                <p class="mt-3 text-sm text-base-content/65">本文なし</p>
+              {:else}
+                <pre
+                  class="mt-3 max-h-96 overflow-auto rounded bg-base-200 p-3 text-sm">{diagnostic.response.body}</pre>
+              {/if}
+            </details>
+          {/if}
           <details class="rounded-lg border border-base-300 p-3" open>
             <summary class="cursor-pointer font-semibold">リクエスト</summary>
             <pre
@@ -513,9 +492,9 @@
               </p>
             </details>
             {#if diagnostic.response.json !== undefined}
-              <details class="rounded-lg border border-base-300 p-3" open>
+              <details class="rounded-lg border border-base-300 p-3">
                 <summary class="cursor-pointer font-semibold"
-                  >レスポンス JSON</summary
+                  >レスポンス JSON（整形）</summary
                 >
                 <pre
                   class="mt-3 max-h-96 overflow-auto rounded bg-base-200 p-3 text-sm">{JSON.stringify(
@@ -525,19 +504,6 @@
                   )}</pre>
               </details>
             {/if}
-            <details
-              class="rounded-lg border border-base-300 p-3"
-              open={diagnostic.response.json === undefined}
-            >
-              <summary class="cursor-pointer font-semibold"
-                >レスポンス本文（非整形）</summary
-              >
-              <pre
-                class="mt-3 max-h-96 overflow-auto rounded bg-base-200 p-3 text-sm">{diagnostic
-                  .response.body === null
-                  ? "(取得できませんでした)"
-                  : diagnostic.response.body || "(空)"}</pre>
-            </details>
           {/if}
         </div>
         <p class="mt-4 text-xs text-base-content/65">
