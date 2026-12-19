@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   normalizeOrigin,
+  getServerUrlFromQuery,
   upload,
   createMiAuth,
   checkMiAuth,
@@ -11,6 +12,17 @@ const token = "example-token";
 const server = "https://misskey.example";
 const file = new File([new Uint8Array([137, 80, 78, 71, 0, 255])], "test.png", {
   type: "image/png",
+});
+
+test("serverUrl query parameter prefills only the server URL", () => {
+  assert.equal(getServerUrlFromQuery("?serverUrl=https://misskey.example"), server);
+  assert.equal(
+    getServerUrlFromQuery("?serverUrl=https%3A%2F%2Fmisskey.example"),
+    server,
+  );
+  assert.equal(getServerUrlFromQuery(""), "");
+  assert.equal(getServerUrlFromQuery("?serverUrl="), "");
+  assert.equal(getServerUrlFromQuery("?accessToken=secret"), "");
 });
 
 test("origin validation prevents credentials and plaintext remote uploads", () => {

@@ -36,6 +36,10 @@ export interface Diagnostic {
   exception?: { name: string; message: string; stack?: string };
 }
 
+export function getServerUrlFromQuery(search: string): string {
+  return new URLSearchParams(search).get("serverUrl") ?? "";
+}
+
 export function normalizeOrigin(value: string): string {
   const input = value.trim();
   if (!input) throw new Error("サーバーURLを入力してください。");

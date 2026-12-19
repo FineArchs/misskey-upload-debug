@@ -2,6 +2,7 @@
   import { onDestroy } from "svelte";
   import {
     normalizeOrigin,
+    getServerUrlFromQuery,
     createMiAuth,
     checkMiAuth,
     upload,
@@ -9,7 +10,7 @@
     type Outcome,
   } from "./lib/misskey";
 
-  let server = "";
+  let server = getServerUrlFromQuery(window.location.search);
   let token = "";
   let auth: ReturnType<typeof createMiAuth> | null = null;
   let authBusy = false;
@@ -51,6 +52,7 @@
     try {
       auth = createMiAuth(server);
       server = auth.origin;
+      window.open(auth.url, "_blank", "noopener,noreferrer");
     } catch (error) {
       authMessage = String(error);
     }
@@ -195,7 +197,7 @@
               required
               autocomplete="off"
               spellcheck="false"
-              placeholder="write:drive"
+              placeholder="アクセストークンを入力"
             />
             <div class="mt-2 flex flex-wrap gap-2">
               <button
@@ -204,16 +206,10 @@
                 onclick={prepareAuth}>MiAuthで認証</button
               >
               {#if auth}
-                <a
-                  class="btn btn-outline btn-sm"
-                  href={auth.url}
-                  target="_blank"
-                  rel="noopener noreferrer">認証画面を開く</a
-                >
                 <button
                   type="button"
                   class="btn btn-primary btn-sm"
-                  onclick={finishAuth}>認証完了後に取得</button
+                  onclick={finishAuth}>認証完了後にクリック</button
                 >
               {/if}
             </div>
