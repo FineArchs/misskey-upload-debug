@@ -3,6 +3,9 @@
   import {
     normalizeOrigin,
     getServerUrlFromQuery,
+    SERVER_URL_STORAGE_KEY,
+    readTokenCookie,
+    makeTokenCookie,
     createMiAuth,
     checkMiAuth,
     upload,
@@ -10,8 +13,63 @@
     type Outcome,
   } from "./lib/misskey";
 
-  let server = getServerUrlFromQuery(window.location.search);
-  let token = "";
+  function saveServerUrl(value: string): boolean {
+    try {
+      localStorage.setItem(
+        SERVER_URL_STORAGE_KEY,
+        value.trim() ? normalizeOrigin(value) : "",
+      );
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  function loadServerUrl(): string {
+    let saved = "";
+    try {
+      saved = localStorage.getItem(SERVER_URL_STORAGE_KEY) ?? "";
+    } catch {
+      // Storage may be disabled by the browser.
+    }
+    const url = new URL(window.location.href);
+    const initial = getServerUrlFromQuery(url.search, saved);
+    // As in misskey-emoji-register, consume the query parameter after saving
+    // it, unless keep is specified. Leave other parameters and the hash intact.
+    if (
+      url.searchParams.has("serverUrl") &&
+      saveServerUrl(initial) &&
+      !url.searchParams.get("keep")
+    ) {
+      url.searchParams.delete("serverUrl");
+      try {
+        window.history.replaceState(window.history.state, "", url);
+      } catch {
+        // The query value is still usable if history cannot be updated.
+      }
+    }
+    return initial;
+  }
+
+  function loadToken(serverUrl: string): string {
+    try {
+      return readTokenCookie(document.cookie, serverUrl);
+    } catch {
+      return "";
+    }
+  }
+
+  function saveToken(serverUrl: string, value: string): void {
+    try {
+      const path = new URL(".", window.location.href).pathname;
+      document.cookie = makeTokenCookie(serverUrl, value, path);
+    } catch {
+      // Keep the in-memory token usable even when cookies are disabled.
+    }
+  }
+
+  let server = loadServerUrl();
+  let token = loadToken(server);
   let auth: ReturnType<typeof createMiAuth> | null = null;
   let authBusy = false;
   let authMessage = "";
@@ -41,10 +99,18 @@
     aborted: "中断",
   };
 
-  function resetAuth() {
+  function resetAuth(event: Event) {
+    server = (event.currentTarget as HTMLInputElement).value;
+    saveServerUrl(server);
     token = "";
+    saveToken(server, token);
     auth = null;
     authMessage = "";
+  }
+
+  function updateToken(event: Event) {
+    token = (event.currentTarget as HTMLInputElement).value;
+    saveToken(server, token);
   }
 
   function prepareAuth() {
@@ -52,6 +118,7 @@
     try {
       auth = createMiAuth(server);
       server = auth.origin;
+      saveServerUrl(server);
       window.open(auth.url, "_blank", "noopener,noreferrer");
     } catch (error) {
       authMessage = String(error);
@@ -67,6 +134,7 @@
       const result = await checkMiAuth(session);
       if (auth !== session) return;
       token = result;
+      saveToken(session.origin, token);
       auth = null;
       authMessage = "認証完了";
     } catch (error) {
@@ -95,6 +163,7 @@
     try {
       const origin = normalizeOrigin(server);
       server = origin;
+      saveServerUrl(server);
       diagnostic = await upload(
         origin,
         token,
@@ -194,6 +263,7 @@
               class="input input-bordered w-full"
               type="password"
               bind:value={token}
+              oninput={updateToken}
               required
               autocomplete="off"
               spellcheck="false"
@@ -217,7 +287,7 @@
                 {authMessage}
               </p>{/if}
             <p class="mt-2 text-xs text-base-content/65">
-              トークンは保存されません。
+              トークンはこのブラウザに1週間保存されます。入力欄を空にすると削除されます。
             </p>
           </div>
           <div class="divider my-1"></div>

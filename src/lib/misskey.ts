@@ -36,9 +36,16 @@ export interface Diagnostic {
   exception?: { name: string; message: string; stack?: string };
 }
 
-export function getServerUrlFromQuery(search: string): string {
-  return new URLSearchParams(search).get("serverUrl") ?? "";
+export function getServerUrlFromQuery(
+  search: string,
+  fallback = "",
+): string {
+  return new URLSearchParams(search).get("serverUrl") ?? fallback;
 }
+
+export const SERVER_URL_STORAGE_KEY = "misskey-upload-debug:serverUrl";
+const TOKEN_COOKIE_NAME = "misskey-upload-debug-token";
+const TOKEN_MAX_AGE = 7 * 24 * 60 * 60;
 
 export function normalizeOrigin(value: string): string {
   const input = value.trim();
@@ -70,6 +77,51 @@ function record(value: unknown): Record<string, unknown> | undefined {
   return value !== null && typeof value === "object" && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : undefined;
+}
+
+// Store the origin together with the token, so a query parameter or an edited
+// server URL cannot reuse credentials issued for another server.
+export function readTokenCookie(cookie: string, serverUrl: string): string {
+  try {
+    const origin = normalizeOrigin(serverUrl);
+    const prefix = TOKEN_COOKIE_NAME + "=";
+    const entry = cookie
+      .split(";")
+      .map((part) => part.trim())
+      .find((part) => part.startsWith(prefix));
+    if (!entry) return "";
+    const data = record(
+      JSON.parse(decodeURIComponent(entry.slice(prefix.length))),
+    );
+    return data?.origin === origin && typeof data.token === "string"
+      ? data.token
+      : "";
+  } catch {
+    return "";
+  }
+}
+
+export function makeTokenCookie(
+  serverUrl: string,
+  token: string,
+  path: string,
+): string {
+  let value = "";
+  let maxAge = 0;
+  if (token.trim()) {
+    try {
+      value = encodeURIComponent(
+        JSON.stringify({
+          origin: normalizeOrigin(serverUrl),
+          token: token.trim(),
+        }),
+      );
+      maxAge = TOKEN_MAX_AGE;
+    } catch {
+      // Do not persist a credential with an invalid server URL.
+    }
+  }
+  return `${TOKEN_COOKIE_NAME}=${value}; Max-Age=${maxAge}; Path=${path}; Secure; SameSite=Strict`;
 }
 
 export function createMiAuth(origin: string) {

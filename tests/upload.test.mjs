@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import {
   normalizeOrigin,
   getServerUrlFromQuery,
+  readTokenCookie,
+  makeTokenCookie,
   upload,
   createMiAuth,
   checkMiAuth,
@@ -23,6 +25,35 @@ test("serverUrl query parameter prefills only the server URL", () => {
   assert.equal(getServerUrlFromQuery(""), "");
   assert.equal(getServerUrlFromQuery("?serverUrl="), "");
   assert.equal(getServerUrlFromQuery("?accessToken=secret"), "");
+  assert.equal(getServerUrlFromQuery("", server), server);
+  assert.equal(
+    getServerUrlFromQuery("?serverUrl=https://other.example", server),
+    "https://other.example",
+  );
+  assert.equal(getServerUrlFromQuery("?serverUrl=", server), "");
+});
+
+test("token cookies expire after one week and are bound to a server origin", () => {
+  const value = "token=abc;def%123";
+  const cookie = makeTokenCookie(server, value, "/misskey-upload-debug/");
+  assert.match(cookie, /Max-Age=604800/);
+  assert.match(cookie, /Path=\/misskey-upload-debug\//);
+  assert.match(cookie, /; Secure; SameSite=Strict$/);
+  const entry = cookie.split(";")[0];
+  assert.equal(readTokenCookie("unrelated=1; " + entry, server), value);
+  assert.equal(readTokenCookie(entry, "misskey.example/"), value);
+  assert.equal(readTokenCookie(entry, "https://other.example"), "");
+  assert.equal(readTokenCookie(entry, "https://misskey.example:444"), "");
+});
+
+test("empty tokens, invalid servers and malformed cookies cannot restore credentials", () => {
+  const deleted = makeTokenCookie(server, "", "/misskey-upload-debug/");
+  assert.match(deleted, /Max-Age=0/);
+  assert.equal(readTokenCookie(deleted.split(";")[0], server), "");
+  const invalid = makeTokenCookie("http://other.example", token, "/");
+  assert.match(invalid, /Max-Age=0/);
+  assert.equal(readTokenCookie("misskey-upload-debug-token=%ZZ", server), "");
+  assert.equal(readTokenCookie("", server), "");
 });
 
 test("origin validation prevents credentials and plaintext remote uploads", () => {
