@@ -452,49 +452,8 @@
           {/if}
         {/if}
         <div class="space-y-3">
-          {#if diagnostic.internalError}
-            <details class="rounded-lg border border-base-300 p-3" open>
-              <summary class="cursor-pointer font-semibold"
-                >INTERNAL_ERROR 詳細（error.info）</summary
-              >
-              {#if diagnostic.internalError.info === undefined}
-                <p class="mt-3 text-sm text-base-content/65">error.info: 返却なし</p>
-              {:else}
-                <pre
-                  class="mt-3 max-h-96 overflow-auto rounded bg-base-200 p-3 text-sm">{JSON.stringify(
-                    diagnostic.internalError.info,
-                    null,
-                    2,
-                  )}</pre>
-              {/if}
-            </details>
-          {/if}
           {#if diagnostic.response}
             <details class="rounded-lg border border-base-300 p-3" open>
-              <summary class="cursor-pointer font-semibold"
-                >レスポンス本文（原文）</summary
-              >
-              {#if diagnostic.response.body === null}
-                <p class="mt-3 text-sm text-base-content/65">本文未取得</p>
-              {:else if diagnostic.response.body === ""}
-                <p class="mt-3 text-sm text-base-content/65">本文なし</p>
-              {:else}
-                <pre
-                  class="mt-3 max-h-96 overflow-auto rounded bg-base-200 p-3 text-sm">{diagnostic.response.body}</pre>
-              {/if}
-            </details>
-          {/if}
-          <details class="rounded-lg border border-base-300 p-3" open>
-            <summary class="cursor-pointer font-semibold">リクエスト</summary>
-            <pre
-              class="mt-3 max-h-80 overflow-auto rounded bg-base-200 p-3 text-sm">{JSON.stringify(
-                diagnostic.request,
-                null,
-                2,
-              )}</pre>
-          </details>
-          {#if diagnostic.response}
-            <details class="rounded-lg border border-base-300 p-3">
               <summary class="cursor-pointer font-semibold"
                 >レスポンスヘッダー</summary
               >
@@ -508,19 +467,64 @@
                 ブラウザから参照可能なヘッダーのみ。
               </p>
             </details>
-            {#if diagnostic.response.json !== undefined}
-              <details class="rounded-lg border border-base-300 p-3">
-                <summary class="cursor-pointer font-semibold"
-                  >レスポンス JSON（整形）</summary
+            <details class="rounded-lg border border-base-300 p-3" open>
+              <summary class="cursor-pointer font-semibold"
+                >レスポンスJSON</summary
+              >
+              {#if diagnostic.internalError}
+                <h3 class="mt-3 text-sm font-semibold"
+                  >INTERNAL_ERROR 詳細（error.info）</h3
                 >
+                {#if diagnostic.internalError.info === undefined}
+                  <p class="mt-2 text-sm text-base-content/65">
+                    error.info: 返却なし
+                  </p>
+                {:else}
+                  <pre
+                    class="mt-2 max-h-96 overflow-auto rounded bg-base-200 p-3 text-sm">{JSON.stringify(
+                      diagnostic.internalError.info,
+                      null,
+                      2,
+                    )}</pre>
+                {/if}
+              {/if}
+              {#if diagnostic.response.json !== undefined}
                 <pre
                   class="mt-3 max-h-96 overflow-auto rounded bg-base-200 p-3 text-sm">{JSON.stringify(
                     diagnostic.response.json,
                     null,
                     2,
                   )}</pre>
-              </details>
-            {/if}
+              {:else}
+                <p class="mt-3 text-sm text-base-content/65">
+                  {diagnostic.response.body === null ? "JSON未取得" : "JSONなし"}
+                </p>
+              {/if}
+            </details>
+          {/if}
+          <details class="rounded-lg border border-base-300 p-3">
+            <summary class="cursor-pointer font-semibold">リクエスト</summary>
+            <pre
+              class="mt-3 max-h-80 overflow-auto rounded bg-base-200 p-3 text-sm">{JSON.stringify(
+                diagnostic.request,
+                null,
+                2,
+              )}</pre>
+          </details>
+          {#if diagnostic.response}
+            <details class="rounded-lg border border-base-300 p-3">
+              <summary class="cursor-pointer font-semibold"
+                >レスポンス原文</summary
+              >
+              {#if diagnostic.response.body === null}
+                <p class="mt-3 text-sm text-base-content/65">本文未取得</p>
+              {:else if diagnostic.response.body === ""}
+                <p class="mt-3 text-sm text-base-content/65">本文なし</p>
+              {:else}
+                <pre
+                  class="mt-3 max-h-96 overflow-auto rounded bg-base-200 p-3 text-sm">{diagnostic.response.body}</pre>
+              {/if}
+            </details>
           {/if}
         </div>
         <p class="mt-4 text-xs text-base-content/65">
